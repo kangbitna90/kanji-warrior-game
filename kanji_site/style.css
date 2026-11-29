@@ -169,3 +169,78 @@ mark{background:#ffe3b8;color:inherit;border-radius:3px;padding:0 .05em}@media (
 .home #search{visibility:hidden}
 .spark{font-size:1.35rem;line-height:1}
 mark{background:color-mix(in srgb,var(--gold) 30%,transparent)}
+/* ================================================================
+   모바일(<=768px) 반응형 — PC 레이아웃은 그대로 두고 여기서만 조정
+   1) 검색창 가로 넘침 2) 예시 카드(日+月=明) 축소
+   3) 상단 헤더 공간 절약 4) 첫 화면 밀도(급수 카드 노출)
+   ================================================================ */
+@media (max-width:768px){
+  /* ---- 3. 헤더: 로고+검색 1줄, 메뉴 1줄 가로 스크롤 ---- */
+  header{grid-template-columns:minmax(0,1fr) auto;gap:.25rem .5rem;padding:.35rem .75rem}
+  .logo{gap:.4rem;min-width:0}
+  .logo b{font-size:.95rem}
+  .logo small{font-size:.65rem}
+  .spark{font-size:1.1rem}
+  nav{grid-column:1/-1;order:3;flex-wrap:nowrap;justify-content:flex-start;gap:.1rem;
+    overflow-x:auto;white-space:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none;padding:2px 0 1px}
+  nav::-webkit-scrollbar{display:none}
+  nav a{flex:0 0 auto;padding:.22rem .5rem;font-size:.85rem}
+  nav .sep{flex:0 0 auto;margin:0 .25rem}
+  #search{justify-self:end;min-width:0;max-width:46vw}
+  #search input{width:100%;min-width:0;font-size:.8rem;padding:.3rem .9rem}
+  #search kbd{display:none}
+
+  /* ---- 1. 본문 여백·검색창: 어떤 폭에서도 부모를 넘지 않게 ---- */
+  main{padding:.55rem .9rem 2.2rem}
+  .hero,.combo,.hsearch,.cards,.card{min-width:0}
+  .hsearch{gap:.35rem;margin:.45rem 0 .3rem;padding:.3rem;border-radius:14px}
+  .hsearch input{flex:1 1 auto;min-width:0;width:100%;max-width:100%;font-size:.95rem;padding:.4rem .55rem}
+  .hsearch button{flex:0 0 auto;padding:.4rem .85rem;font-size:.9rem;border-radius:10px}
+
+  /* ---- 2. 예시 카드(日 + 月 = 明) 축소 ---- */
+  .combo{padding:.65rem .55rem;border-radius:14px}
+  .combo .cap{margin:0 0 .4rem}
+  .eq{gap:.25rem}
+  .kbox{width:2.7rem;height:2.7rem;border-radius:9px;font-size:1.45rem;border-width:2px}
+  .kbox.big2{width:3.4rem;height:3.4rem;font-size:1.3rem;box-shadow:0 0 0 3px var(--soft)}
+  .eq span{font-size:1.15rem}
+  .eqn{gap:.2rem;margin-top:.15rem}
+  .say{margin:.45rem 0 0;padding:.35rem .5rem;font-size:.74rem}
+
+  /* ---- 4. 첫 화면: 히어로 여백·제목 축소로 급수 카드 노출 ---- */
+  .hero{grid-template-columns:1fr;gap:.55rem;padding:.7rem .8rem;border-radius:16px}
+  .hero h1{font-size:1.3rem;line-height:1.25;margin:.2rem 0 .3rem;overflow-wrap:anywhere}
+  .hero p{font-size:.8rem;line-height:1.5}
+  .hero .lead{white-space:normal}
+  .hero .lead .first{font-size:.95rem;margin-bottom:.1rem}
+  .pill{font-size:.7rem;padding:.05rem .55rem}
+  .often{font-size:.72rem!important;margin:0}
+  .often a{padding:0 .5rem;margin-left:.25rem}
+  .sh{margin:.85rem 0 .5rem}
+  .levels{gap:.7rem;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+  .lvc{padding:.5rem .6rem .45rem}
+  .lvc .bar{margin:.35rem 0 .15rem}
+  .lvc b{font-size:1.45rem}
+  .start{padding:1rem;border-radius:16px;margin-top:1.4rem}
+  .start .sh{margin-bottom:.6rem}
+
+  /* ---- 다른 화면(급수 목록·한자 상세)에서도 가로 넘침 없이 ---- */
+  .lvhead{padding:1.1rem;border-radius:18px}
+  .crumb{flex-wrap:wrap;gap:.3rem}
+  .crumb .tag{margin-left:0;white-space:nowrap}
+  .badges .tag{white-space:nowrap}
+  .sw{font-size:.8rem;padding:.3rem .6rem}
+  .lvtop h1{font-size:1.5rem}
+  .prog{min-width:0;width:100%}
+  .lvtools{gap:.5rem;margin-top:1rem}
+  .seg a{padding:.35rem .6rem;font-size:.85rem}
+  .hint{margin:1rem .1rem .7rem}
+  .khead{padding:1rem;gap:1rem;border-radius:16px}
+  .kbig{width:4.6rem;height:4.6rem;font-size:3.2rem}
+  .kcols,.excols{gap:1rem}
+  .topbar{padding:.6rem .8rem}
+  .big{font-size:4.2rem}
+  .word{font-size:1.35rem}
+  dl.read{grid-template-columns:auto 1fr}
+  footer{padding:1.2rem .8rem;margin-top:1.4rem;font-size:.75rem}
+}
