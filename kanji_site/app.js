@@ -204,11 +204,53 @@ function explain(e, r) {
     ${e.note ? `<p class="note">${esc(e.note)}</p>` : ''}`;
 }
 
-// 일본어 읽어 주기 (브라우저 내장 음성). 한자 대신 읽기(가나)를 넘겨 잘못 읽는 것을 막는다
-function say(text) {
-  if (!window.speechSynthesis) return;
-  speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'ja-JP'; u.rate = .9; speechSynthesis.speak(u);
+// 일본어 읽어 주기: 미리 만든 자연음성 mp3(오디오 폴더)를 먼저 재생하고,
+// mp3 가 없는 문장·단어는 브라우저 내장 일본어 음성으로 읽는다.
+// 파일 이름은 gen2.py 와 같은 FNV-1a 64bit(UTF-8) base36 해시 → audio/<앞2자>/<해시>.mp3
+const ttsCache = new Map();
+function ttsHash(text) {
+  let h = ttsCache.get(text);
+  if (h) return h;
+  let n = 0xcbf29ce484222325n;
+  for (const b of new TextEncoder().encode(text)) { n ^= BigInt(b); n = (n * 0x100000001b3n) & 0xffffffffffffffffn; }
+  if (n === 0n) n = 1n;
+  h = n.toString(36); ttsCache.set(text, h); return h;
 }
+let curAudio = null, jaVoice;
+function stopSay() {
+  if (curAudio) { const a = curAudio; curAudio = null; a.pause(); a.removeAttribute('src'); }
+  if (window.speechSynthesis) speechSynthesis.cancel();
+}
+// 설치된 음성 중 일본어를 고른다 (Google 일본어 > Kyoko·Otoya·Nanami 등 > 나머지)
+function bestJa() {
+  if (jaVoice !== undefined) return jaVoice;
+  const vs = window.speechSynthesis ? speechSynthesis.getVoices().filter(v => /^ja([-_]|$)/i.test(v.lang)) : [];
+  const rank = v => [/Google/i.test(v.name) ? 0 : /Kyoko|Otoya|Nanami|Haruka|Ayumi|Siri/i.test(v.name) ? 1 : 2, v.localService ? 1 : 0];
+  vs.sort((a, b) => { const x = rank(a), y = rank(b); return x[0] - y[0] || x[1] - y[1]; });
+  return (jaVoice = vs[0] || null);
+}
+function speak(text) {
+  if (!window.speechSynthesis) return;
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ja-JP'; u.rate = .9;
+  const v = bestJa(); if (v) u.voice = v;
+  speechSynthesis.cancel(); speechSynthesis.speak(u);
+}
+// key: mp3 를 찾을 텍스트(기본 text). 예문은 한자+가나 원문, 단어는 읽기(가나)를 키로 쓴다.
+function say(text, key) {
+  if (!window.speechSynthesis && !window.Audio) return;
+  stopSay();
+  const h = ttsHash(key || text);
+  const a = new Audio(`audio/${h.slice(0, 2)}/${h}.mp3`);
+  let said = false;
+  // mp3 가 없거나 재생 실패: 내장 음성으로. 이미 다른 소리로 바뀌었으면 아무 것도 하지 않는다
+  const fallback = () => { if (said || curAudio !== a) return; said = true; speak(text); };
+  curAudio = a;
+  a.addEventListener('error', fallback);
+  a.addEventListener('ended', () => { if (curAudio === a) curAudio = null; });
+  a.play().catch(fallback);
+}
+if (window.speechSynthesis) speechSynthesis.addEventListener?.('voiceschanged', () => { jaVoice = undefined; });
 // [[글자, 읽기], ...] -> <ruby>, 배우는 한자는 강조
 const rb = (segs, ch) => segs.map(([t, r]) => { const h = ch ? esc(t).split(ch).join(`<mark>${ch}</mark>`) : esc(t); return r ? `<ruby>${h}<rt>${esc(r)}</rt></ruby>` : h; }).join('');
 const kanaOf = segs => segs.map(([t, r]) => r || t).join('');
@@ -216,14 +258,14 @@ function examples(xs) {
   const box = document.getElementById('ex');
   if (!box || !xs.length) return;
   const ch = location.hash.split('/')[2] && decodeURIComponent(location.hash.split('/')[2]), r = K[byChar.get(ch)];
-  const sp = (t, label) => `<button class="spk" data-say="${esc(t)}" aria-label="${label} 듣기">🔊</button>`;
+  const sp = (t, label, key) => `<button class="spk" data-say="${esc(t)}"${key ? ` data-key="${esc(key)}"` : ''} aria-label="${label} 듣기">🔊</button>`;
   box.innerHTML = [['on', '음독', r[3].join('・')], ['kun', '훈독', r[4].map(kana).join('・')]].map(([t, name, rd]) => {
     const list = xs.filter(x => x.t === t);
     return list.length ? `<section class="card exs"><div class="ch2"><span class="tag ${t}">${name}</span><b>예시 단어와 문장</b><small lang="ja">${esc(rd)}</small></div>${list.map(x => `<div class="exw">
       <div class="wl"><span class="word" lang="ja">${rb(x.w, ch)}</span><span class="wko">${esc(x.ko)}</span>${sp(kanaOf(x.w), '단어')}</div>
-      <p class="ja" lang="ja">${rb(x.ja, ch)} ${sp(kanaOf(x.ja), '문장')}</p><p class="kor">${esc(x.kor)}</p></div>`).join('')}</section>` : '';
+      <p class="ja" lang="ja">${rb(x.ja, ch)} ${sp(x.ja.map(g => g[0]).join(''), '문장')}</p><p class="kor">${esc(x.kor)}</p></div>`).join('')}</section>` : '';
   }).join('');
-  box.onclick = e => { const b = e.target.closest('.spk'); if (b) say(b.dataset.say); };
+  box.onclick = e => { const b = e.target.closest('.spk'); if (b) say(b.dataset.say, b.dataset.key); };
 }
 
 function partsIndex() {
