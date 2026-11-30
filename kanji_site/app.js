@@ -106,16 +106,16 @@ function kanji(ch) {
     <div class="kti"><p class="badges l${r[1]}"><span class="tag">JLPT N${r[1]}</span> 상용한자 ${i + 1}번 · 총 ${r[2]}획 <span class="type" id="tb" hidden></span></p>
     <p class="kmean"><b>${esc(r[6][0])}</b> <span id="means">${r[6].length > 1 ? '(' + esc(r[6].slice(1).join(', ')) + ')' : ''}</span></p></div>
     <button class="btn" id="say">🔊 대표 발음 듣기</button></section>
-  <div class="kcols"><section class="card"><div class="ch2"><h2>그림으로 보기</h2><small>눈으로 익히는 3단계 시각화</small></div>
+  <div class="kcols"><section class="card kpics"><div class="ch2"><h2>그림으로 보기</h2><small>눈으로 익히는 3단계 시각화</small></div>
     <div class="pics3"><figure id="f1"><figcaption><b>그림 조각별 색 구분</b></figcaption></figure><figure id="f2"><figcaption><b>연상 그림</b></figcaption></figure>
       <figure id="f3"><figcaption><b>획순</b> <button id="replay">▷ 다시 보기</button></figcaption></figure></div>
     <p class="story" id="story" hidden></p><p class="formula" id="formula"></p></section>
-   <div class="side"><section class="card"><div class="ch2"><h2>기본 정보</h2></div><dl class="read">
+   <section class="card kinfo"><div class="ch2"><h2>기본 정보</h2></div><dl class="read">
     <dt>한국 한자음</dt><dd class="eum">${esc(ko(r))}</dd>
     <dt>음독 <small lang="ja">(音読み)</small></dt><dd lang="ja">${r[3].map(x => `<span class="kana on">${esc(x)}</span>`).join('') || '—'}</dd>
     <dt>훈독 <small lang="ja">(訓読み)</small></dt><dd lang="ja">${r[4].map(x => `<span class="kana kun">${esc(x)}</span>`).join('') || '—'}</dd>
     <dt>핵심 뜻</dt><dd id="mean">“${esc(r[6][0])}”${r[6].length > 1 ? ' · ' + esc(r[6].slice(1).join(', ')) : ''}</dd></dl></section>
-    <section class="card"><div class="ch2"><h2>한자 모양 해설</h2><span class="type" id="tb2" hidden></span></div><div id="ety"><p class="note">해설을 준비하고 있습니다.</p></div></section></div></div>
+   <section class="card kety"><div class="ch2"><h2>한자 모양 해설</h2><span class="type" id="tb2" hidden></span></div><div id="ety"><p class="note">해설을 준비하고 있습니다.</p></div></section></div>
   <div class="sh"><h2>실전 단어 &amp; 예문 학습</h2><label class="sw"><input type="checkbox" id="hide"${localStorage.getItem('hidefuri') === '1' ? ' checked' : ''}><i></i>히라가나 가리기 (마우스 올리면 표시)</label></div>
   <div id="ex" class="excols${localStorage.getItem('hidefuri') === '1' ? ' hidefuri' : ''}"></div>
   ${K.some(x => x[7].includes(ch)) ? `<p class="center"><a class="btn" href="#/part/${ch}"><span lang="ja">${ch}</span>이(가) 그림 조각으로 들어간 한자 보기 →</a></p>` : ''}
@@ -199,9 +199,9 @@ function explain(e, r) {
   ['tb', 'tb2'].forEach(id => Object.assign(document.getElementById(id), { textContent: e.type + '문자', hidden: false }));
   const role = p => `<li><b lang="ja">${esc(p.c)}</b> <span class="role">${esc(p.role)}</span> ${esc(p.name)}</li>`;
   const steps = e.chain.split('→').map(s => s.trim());
-  document.getElementById('ety').innerHTML = `${e.parts && e.parts.length ? `<ul class="roles">${e.parts.map(role).join('')}</ul>` : ''}
-    <p class="exp">${esc(e.exp)}</p><p class="chain">${steps.map((s, k) => k === steps.length - 1 ? `<b>${esc(s)}</b>` : esc(s)).join(' <span class="arr">→</span> ')}</p>
-    ${e.note ? `<p class="note">${esc(e.note)}</p>` : ''}`;
+  document.getElementById('ety').innerHTML = `<div class="etybody">${e.parts && e.parts.length ? `<ul class="roles">${e.parts.map(role).join('')}</ul>` : ''}
+    <div class="etytxt"><p class="exp">${esc(e.exp)}</p><p class="chain">${steps.map((s, k) => k === steps.length - 1 ? `<b>${esc(s)}</b>` : esc(s)).join(' <span class="arr">→</span> ')}</p>
+    ${e.note ? `<p class="note">${esc(e.note)}</p>` : ''}</div></div>`;
 }
 
 // 일본어 읽어 주기: 미리 만든 자연음성 mp3(오디오 폴더)를 먼저 재생하고,
