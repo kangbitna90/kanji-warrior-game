@@ -1,5 +1,6 @@
 // K 행: [글자, 레벨, 획수, 음독, 훈독, 한국 한자음, 한국어 훈음, 부품]
 const app = document.getElementById('app');
+const V = new URL(document.currentScript.src).searchParams.get('v') || ''; // index.html 의 ?v= 를 데이터·그림에도 붙여 브라우저 캐시에 옛 파일이 남지 않게 한다
 const byChar = new Map(K.map((r, i) => [r[0], i]));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const NS = 'http://www.w3.org/2000/svg';
@@ -20,8 +21,10 @@ function partInfo(el) {
 const seen = new Set(JSON.parse(localStorage.getItem('seen') || '[]'));
 const LV = { 5: ['입문 기초', '기초 필수 한자'], 4: ['초급 도약', '일상 회화 한자'], 3: ['중급 핵심', '실용 독해 한자'], 2: ['중상급 완성', '비즈니스·뉴스 한자'], 1: ['상급 마스터', '심화 상용한자 전체'] };
 const kana = s => (s || '').replace(/[.-]/g, '');
+// r[8] = [상용한자표 음 수, 훈 수]: build.py 가 표 읽기를 앞에 두므로 앞 n 개가 표 읽기, 나머지는 표 외 읽기
+const jo = (r, t) => r[t].slice(0, r[8] ? r[8][t - 3] : r[t].length), gai = (r, t) => r[8] ? r[t].slice(r[8][t - 3]) : [];
 const tcard = i => { const r = K[i]; return `<a class="tk" href="#/k/${r[0]}"><span class="tn">${i + 1} ${esc(r[5][0] || '')}</span><span class="lv">N${r[1]}</span>
-  <span class="ch" lang="ja">${r[0]}</span><b>${esc(r[6].slice(0, 2).join(' / '))}</b><small lang="ja">${esc([r[3][0], kana(r[4][0])].filter(Boolean).join(' · '))}</small></a>`; };
+  <span class="ch" lang="ja">${r[0]}</span><b>${esc(r[6].slice(0, 2).join(' / '))}</b><small lang="ja">${esc([jo(r, 3)[0], kana(jo(r, 4)[0])].filter(Boolean).join(' · '))}</small></a>`; };
 const today = () => shuffle(K.map((_, i) => i)).slice(0, 12).map(tcard).join('');
 const box = (c, href) => `<a class="kbox" href="#/k/${c}" lang="ja">${c}</a>`;
 
@@ -59,7 +62,7 @@ function home() {
 const known = new Set(JSON.parse(localStorage.getItem('known') || '[]'));
 const toggleKnown = c => { known.has(c) ? known.delete(c) : known.add(c); localStorage.setItem('known', JSON.stringify([...known])); return known.has(c); };
 const LVD = { 5: '일본어 기초를 다지는 가장 중요한 상용한자입니다.', 4: '일상 회화에 자주 나오는 한자입니다.', 3: '신문과 책을 읽기 시작할 때 꼭 필요한 한자입니다.', 2: '비즈니스와 뉴스에서 자주 보는 한자입니다.', 1: '상용한자 전체를 완성하는 심화 한자입니다.' };
-const yomi = r => [r[3][0], kana(r[4][0])].filter(Boolean).join('・');
+const yomi = r => [jo(r, 3)[0], kana(jo(r, 4)[0])].filter(Boolean).join('・');
 const kcard = i => { const r = K[i], k = known.has(r[0]); return `<div class="kc${k ? ' known' : ''}"><a href="#/k/${r[0]}" title="${esc(r[6][0] || '')}">
   <span class="ch" lang="ja">${r[0]}</span><span class="kno">${i + 1} <b>${esc(r[5][0] || '')}</b></span><small lang="ja">${esc(yomi(r))}</small></a>
   <button class="star" data-c="${r[0]}" aria-pressed="${k}" aria-label="${r[0]} 암기 체크">${k ? '★' : '☆'}</button></div>`; };
@@ -112,8 +115,9 @@ function kanji(ch) {
     <p class="story" id="story" hidden></p><p class="formula" id="formula"></p></section>
    <section class="card kinfo"><div class="ch2"><h2>기본 정보</h2></div><dl class="read">
     <dt>한국 한자음</dt><dd class="eum">${esc(ko(r))}</dd>
-    <dt>음독 <small lang="ja">(音読み)</small></dt><dd lang="ja">${r[3].map(x => `<span class="kana on">${esc(x)}</span>`).join('') || '—'}</dd>
-    <dt>훈독 <small lang="ja">(訓読み)</small></dt><dd lang="ja">${r[4].map(x => `<span class="kana kun">${esc(x)}</span>`).join('') || '—'}</dd>
+    <dt>음독 <small lang="ja">(音読み)</small></dt><dd lang="ja">${jo(r, 3).map(x => `<span class="kana on">${esc(x)}</span>`).join('') || '—'}</dd>
+    <dt>훈독 <small lang="ja">(訓読み)</small></dt><dd lang="ja">${jo(r, 4).map(x => `<span class="kana kun">${esc(x)}</span>`).join('') || '—'}</dd>
+    ${gai(r, 3).length + gai(r, 4).length ? `<dt>표 외 읽기 <small>(상용한자표 밖)</small></dt><dd lang="ja">${gai(r, 3).map(x => `<span class="kana on gai">${esc(x)}</span>`).join('')}${gai(r, 4).map(x => `<span class="kana kun gai">${esc(x)}</span>`).join('')}</dd>` : ''}
     <dt>핵심 뜻</dt><dd id="mean">“${esc(r[6][0])}”${r[6].length > 1 ? ' · ' + esc(r[6].slice(1).join(', ')) : ''}</dd></dl></section>
    <section class="card kety"><div class="ch2"><h2>한자 모양 해설</h2><span class="type" id="tb2" hidden></span></div><div id="ety"><p class="note">해설을 준비하고 있습니다.</p></div></section></div>
   <div class="sh"><h2>실전 단어 &amp; 예문 학습</h2><label class="sw"><input type="checkbox" id="hide"${localStorage.getItem('hidefuri') === '1' ? ' checked' : ''}><i></i>히라가나 가리기 (마우스 올리면 표시)</label></div>
@@ -121,7 +125,7 @@ function kanji(ch) {
   ${K.some(x => x[7].includes(ch)) ? `<p class="center"><a class="btn" href="#/part/${ch}"><span lang="ja">${ch}</span>이(가) 그림 조각으로 들어간 한자 보기 →</a></p>` : ''}
   <div id="rel"></div>`;
   document.getElementById('knb').onclick = e => { const k = toggleKnown(ch); e.target.textContent = kb(); e.target.classList.toggle('kn', k); e.target.setAttribute('aria-pressed', k); };
-  document.getElementById('say').onclick = () => say([r[3][0], kana(r[4][0])].filter(Boolean).join('、'));
+  document.getElementById('say').onclick = () => say([jo(r, 3)[0], kana(jo(r, 4)[0])].filter(Boolean).join('、'));
   document.getElementById('hide').onchange = e => { localStorage.setItem('hidefuri', e.target.checked ? '1' : '0'); document.getElementById('ex').classList.toggle('hidefuri', e.target.checked); };
 
   // 같은 부품을 쓰는 한자
@@ -133,7 +137,7 @@ function kanji(ch) {
 
   window.KD = d => { if (d.c === ch && document.getElementById('f1')) { draw(d.p, r); explain(d.e, r); examples(d.x || []); } }; // 늦게 도착한 다른 글자 데이터는 버린다
   const s = document.createElement('script');
-  s.src = `data/k/${ch.codePointAt(0).toString(16)}.js`; s.onload = () => s.remove();
+  s.src = `data/k/${ch.codePointAt(0).toString(16)}.js?v=${V}`; s.onload = () => s.remove();
   document.body.appendChild(s);
 }
 
@@ -153,7 +157,7 @@ function draw(parts, r) {
   document.getElementById('f1').prepend(s1);
   const story = window.PIC && PIC[ch]; // 삽화가 있으면 삽화를, 없으면 부품 그림 조합을 보여 준다
   if (story) {
-    const im = new Image(); im.src = `img/${ch.codePointAt(0).toString(16)}.webp`; im.alt = story; im.className = 'kv';
+    const im = new Image(); im.src = `img/${ch.codePointAt(0).toString(16)}.webp?v=${V}`; im.alt = story; im.className = 'kv';
     document.getElementById('f2').prepend(im);
   } else document.getElementById('f2').prepend(s2);
 
@@ -197,7 +201,7 @@ function explain(e, r) {
   document.getElementById('mean').innerHTML = `“${esc(r[6][0])}” · ${esc(e.mean.join(', '))}`;
   document.getElementById('means').textContent = `(${e.mean.join(', ')})`;
   ['tb', 'tb2'].forEach(id => Object.assign(document.getElementById(id), { textContent: e.type + '문자', hidden: false }));
-  const role = p => `<li><b lang="ja">${esc(p.c)}</b> <span class="role">${esc(p.role)}</span> ${esc(p.name)}</li>`;
+  const role = p => `<li><b lang="ja">${esc(p.c)}</b> <span class="role">${esc(p.role)}</span>${p.name && p.name !== p.c ? ' ' + esc(p.name) : ''}</li>`; // 이름을 모르는 부품은 글자와 역할만
   const steps = e.chain.split('→').map(s => s.trim());
   document.getElementById('ety').innerHTML = `<div class="etybody">${e.parts && e.parts.length ? `<ul class="roles">${e.parts.map(role).join('')}</ul>` : ''}
     <div class="etytxt"><p class="exp">${esc(e.exp)}</p><p class="chain">${steps.map((s, k) => k === steps.length - 1 ? `<b>${esc(s)}</b>` : esc(s)).join(' <span class="arr">→</span> ')}</p>
@@ -258,12 +262,13 @@ function examples(xs) {
   const box = document.getElementById('ex');
   if (!box || !xs.length) return;
   const ch = location.hash.split('/')[2] && decodeURIComponent(location.hash.split('/')[2]), r = K[byChar.get(ch)];
+  // data-say: 브라우저 음성이 읽을 글(가나) · data-key: mp3 를 찾을 원문(예문은 한자+가나 원문으로 해시)
   const sp = (t, label, key) => `<button class="spk" data-say="${esc(t)}"${key ? ` data-key="${esc(key)}"` : ''} aria-label="${label} 듣기">🔊</button>`;
   box.innerHTML = [['on', '음독', r[3].join('・')], ['kun', '훈독', r[4].map(kana).join('・')]].map(([t, name, rd]) => {
     const list = xs.filter(x => x.t === t);
     return list.length ? `<section class="card exs"><div class="ch2"><span class="tag ${t}">${name}</span><b>예시 단어와 문장</b><small lang="ja">${esc(rd)}</small></div>${list.map(x => `<div class="exw">
       <div class="wl"><span class="word" lang="ja">${rb(x.w, ch)}</span><span class="wko">${esc(x.ko)}</span>${sp(kanaOf(x.w), '단어')}</div>
-      <p class="ja" lang="ja">${rb(x.ja, ch)} ${sp(x.ja.map(g => g[0]).join(''), '문장')}</p><p class="kor">${esc(x.kor)}</p></div>`).join('')}</section>` : '';
+      <p class="ja" lang="ja">${rb(x.ja, ch)} ${sp(kanaOf(x.ja), '문장', x.ja.map(g => g[0]).join(''))}</p><p class="kor">${esc(x.kor)}</p></div>`).join('')}</section>` : '';
   }).join('');
   box.onclick = e => { const b = e.target.closest('.spk'); if (b) say(b.dataset.say, b.dataset.key); };
 }
