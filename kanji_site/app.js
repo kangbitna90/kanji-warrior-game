@@ -3,9 +3,29 @@ const app = document.getElementById('app');
 const V = new URL(document.currentScript.src).searchParams.get('v') || ''; // index.html 의 ?v= 를 데이터·그림에도 붙여 브라우저 캐시에 옛 파일이 남지 않게 한다
 const byChar = new Map(K.map((r, i) => [r[0], i]));
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// 한국어에서 ')' 뒤에 조사가 바로 붙은 말(몸(月)의, 입(口)으로)이 줄 끝에서 갈라지지 않게
+// 보이지 않는 끊지 않는 연결자(WORD JOINER)를 넣는다. 화면에는 보이지 않고, 데이터 파일은 건드리지 않는다.
+const escKo = s => esc(s).replace(/([가-힣])\(/g, '$1\u2060(').replace(/\)(?=[가-힣])/g, ')\u2060');
 const NS = 'http://www.w3.org/2000/svg';
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const ko = r => r[5].join('·') || '—';
+// '→'로 나뉜 문장을 단계(.st) 덩어리로 묶는다. 화살표는 앞 구절에 끊지 않는 공백으로 붙여
+// 줄이 바뀌어도 화살표가 혼자 줄 끝·줄 앞에 떨어지지 않고 구절이 통째로 내려간다.
+// 흐름 화살표(앞뒤가 띄어쓴 ' → ')만 나누고, '개(犬→大)'처럼 괄호 안 부품 표기의 화살표는 그대로 둔다.
+function flowHTML(text, last = 'b', atomicAll = true) {
+  const s = String(text);
+  const parts = s.split(/\s+→\s*/);
+  if (parts.length === 1) return escKo(s);
+  const arr = '<span class="arr">\u00a0→</span>'; // 끊지 않는 공백: 화살표가 앞 구절과 떨어지지 않고, 복사하면 띄어쓰기가 남는다
+  // 세 단계 이상이면 마지막 두 단계를 한 덩어리로 묶는다: 짧은 결론이 혼자 한 줄을 차지하지 않게
+  const tailLen = parts.length >= 3 ? 2 : 1;
+  const head = parts.slice(0, parts.length - tailLen), tail = parts.slice(parts.length - tailLen);
+  const out = head.map((p, k) => (k === 0 && !atomicAll) ? escKo(p) + arr : `<span class="st">${escKo(p)}${arr}</span>`);
+  out.push(tail.length === 1
+    ? `<${last} class="st">${escKo(tail[0])}</${last}>`
+    : `<span class="st">${escKo(tail[0])}${arr} <${last}>${escKo(tail[1])}</${last}></span>`);
+  return out.join(' ');
+}
 const cell = i => `<a href="#/k/${K[i][0]}" title="${esc(K[i][6][0] || '')}"><span class="ch" lang="ja">${K[i][0]}</span><small>${i + 1} ${esc(K[i][5][0] || '')}</small></a>`;
 const grid = ids => `<div class="grid">${ids.map(cell).join('')}</div>`;
 
@@ -178,7 +198,8 @@ function draw(parts, r) {
     ? `<b lang="ja">${ch}</b> = ${chips.join(' + ')}`
     : groups.size > 1 ? '' // 金처럼 획 덩어리는 나뉘지만 이름 붙은 부품이 없는 글자
     : `<span><b lang="ja">${ch}</b>은(는) 더 나눌 수 없는 기본 글자입니다. 다른 한자의 그림 조각으로 쓰입니다.</span>`;
-  if (story) Object.assign(document.getElementById('story'), { textContent: '연상: ' + story, hidden: false });
+  // 연상 문장도 → 앞뒤 구절을 한 덩어리로 묶어, 짧은 뒷부분(→ 등, 등지다)만 어정쩡하게 쪼개지지 않게 한다
+  if (story) Object.assign(document.getElementById('story'), { innerHTML: flowHTML('연상: ' + story, 'b', false), hidden: false });
 
   // 획순
   const play = () => {
@@ -202,14 +223,9 @@ function explain(e, r) {
   document.getElementById('means').textContent = `(${e.mean.join(', ')})`;
   ['tb', 'tb2'].forEach(id => Object.assign(document.getElementById(id), { textContent: e.type + '문자', hidden: false }));
   const role = p => `<li><b lang="ja">${esc(p.c)}</b> <span class="role">${esc(p.role)}</span>${p.name && p.name !== p.c ? ' ' + esc(p.name) : ''}</li>`; // 이름을 모르는 부품은 글자와 역할만
-  const steps = e.chain.split('→').map(s => s.trim());
-  // 단계마다 .st 한 덩어리로 묶고 화살표는 앞 단계 안에 붙인다 → 줄이 바뀌어도 화살표가 혼자 떨어지지 않고 구절이 통째로 내려간다
-  const step = (s, k) => k === steps.length - 1
-    ? `<b class="st">${esc(s)}</b>`
-    : `<span class="st">${esc(s)}<span class="arr">\u00a0→</span></span>`; // 끊지 않는 공백: 화살표가 앞 구절과 떨어지지 않고, 복사하면 띄어쓰기가 남는다
   document.getElementById('ety').innerHTML = `<div class="etybody">${e.parts && e.parts.length ? `<ul class="roles">${e.parts.map(role).join('')}</ul>` : ''}
-    <div class="etytxt"><p class="exp">${esc(e.exp)}</p><p class="chain">${steps.map(step).join(' ')}</p>
-    ${e.note ? `<p class="note">${esc(e.note)}</p>` : ''}</div></div>`;
+    <div class="etytxt"><p class="exp">${flowHTML(e.exp, 'span', false)}</p><p class="chain">${flowHTML(e.chain)}</p>
+    ${e.note ? `<p class="note">${escKo(e.note)}</p>` : ''}</div></div>`;
 }
 
 // 일본어 읽어 주기: 미리 만든 자연음성 mp3(오디오 폴더)를 먼저 재생하고,
@@ -260,7 +276,14 @@ function say(text, key) {
 }
 if (window.speechSynthesis) speechSynthesis.addEventListener?.('voiceschanged', () => { jaVoice = undefined; });
 // [[글자, 읽기], ...] -> <ruby>, 배우는 한자는 강조
-const rb = (segs, ch) => segs.map(([t, r]) => { const h = ch ? esc(t).split(ch).join(`<mark>${ch}</mark>`) : esc(t); return r ? `<ruby>${h}<rt>${esc(r)}</rt></ruby>` : h; }).join('');
+// 짧은 루비(한자+후리가나 한 단위)는 줄 끝에서 갈라지지 않게 묶고, 문장처럼 긴 루비는 그대로 접히게 둔다.
+// 가타카나 단어(バスケットボール)도 단어 중간에서 끊기지 않게 한 덩어리로 묶는다 (最長 11자 → 모바일 폭에 들어간다).
+const KW = /[ァ-ヶー・]{2,}/g;
+const rb = (segs, ch) => segs.map(([t, r]) => {
+  if (!r) return esc(t).replace(KW, m => `<span class="nw">${m}</span>`);
+  const h = ch ? esc(t).split(ch).join(`<mark>${ch}</mark>`) : esc(t);
+  return `<ruby${t.length <= 6 ? ' class="nb"' : ''}>${h}<rt>${esc(r)}</rt></ruby>`;
+}).join('');
 const kanaOf = segs => segs.map(([t, r]) => r || t).join('');
 function examples(xs) {
   const box = document.getElementById('ex');
@@ -271,8 +294,8 @@ function examples(xs) {
   box.innerHTML = [['on', '음독', r[3].join('・')], ['kun', '훈독', r[4].map(kana).join('・')]].map(([t, name, rd]) => {
     const list = xs.filter(x => x.t === t);
     return list.length ? `<section class="card exs"><div class="ch2"><span class="tag ${t}">${name}</span><b>예시 단어와 문장</b><small lang="ja">${esc(rd)}</small></div>${list.map(x => `<div class="exw">
-      <div class="wl"><span class="word" lang="ja">${rb(x.w, ch)}</span><span class="wko">${esc(x.ko)}</span>${sp(kanaOf(x.w), '단어')}</div>
-      <p class="ja" lang="ja">${rb(x.ja, ch)} ${sp(kanaOf(x.ja), '문장', x.ja.map(g => g[0]).join(''))}</p><p class="kor">${esc(x.kor)}</p></div>`).join('')}</section>` : '';
+      <div class="wl"><span class="word" lang="ja">${rb(x.w, ch)}</span><span class="wko">${escKo(x.ko)}</span>${sp(kanaOf(x.w), '단어')}</div>
+      <p class="ja" lang="ja">${rb(x.ja, ch)} ${sp(kanaOf(x.ja), '문장', x.ja.map(g => g[0]).join(''))}</p><p class="kor">${escKo(x.kor)}</p></div>`).join('')}</section>` : '';
   }).join('');
   box.onclick = e => { const b = e.target.closest('.spk'); if (b) say(b.dataset.say, b.dataset.key); };
 }
@@ -322,7 +345,7 @@ function test(l) {
 
 function guide() {
   app.innerHTML = `<h1>한자 공부 가이드</h1><div class="card">
-  <h2>1. 그림 조각부터</h2><p>支는 <b>十(가지)</b>와 <b>又(손)</b>으로 이루어집니다. 가지를 든 손 → “받치다, 지탱하다”. 이렇게 그림 조각의 뜻을 알면 2,136자를 통째로 외우지 않아도 됩니다. <a href="#/parts">그림 조각 색인</a>에서 자주 쓰이는 그림 조각을 먼저 익히세요.</p>
+  <h2>1. 그림 조각부터</h2><p>支는 <b>十(가지)</b>와 <b>又(손)</b>으로 이루어집니다. 가지를 든 손&nbsp;→ “받치다, 지탱하다”. 이렇게 그림 조각의 뜻을 알면 2,136자를 통째로 외우지 않아도 됩니다. <a href="#/parts">그림 조각 색인</a>에서 자주 쓰이는 그림 조각을 먼저 익히세요.</p>
   <h2>2. 그림으로 연상</h2><p>각 한자 페이지의 “연상 그림”은 그림 조각 자리에 그 조각을 뜻하는 그림을 놓은 것입니다. 색 구분 그림과 나란히 보면서 스스로 이야기를 만들어 보세요.</p>
   <h2>3. 획순은 손으로</h2><p>획순 애니메이션을 보고 종이에 두세 번 따라 쓰면 형태가 훨씬 오래 남습니다.</p>
   <h2>4. 순서</h2><p>레벨 페이지의 <b>그림 조각 먼저</b>는 획수가 적은 글자(다른 글자의 그림 조각이 되는 글자)부터 보여 줍니다. 초보자에게 권합니다.</p>
