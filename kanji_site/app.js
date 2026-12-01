@@ -203,8 +203,12 @@ function explain(e, r) {
   ['tb', 'tb2'].forEach(id => Object.assign(document.getElementById(id), { textContent: e.type + '문자', hidden: false }));
   const role = p => `<li><b lang="ja">${esc(p.c)}</b> <span class="role">${esc(p.role)}</span>${p.name && p.name !== p.c ? ' ' + esc(p.name) : ''}</li>`; // 이름을 모르는 부품은 글자와 역할만
   const steps = e.chain.split('→').map(s => s.trim());
+  // 단계마다 .st 한 덩어리로 묶고 화살표는 앞 단계 안에 붙인다 → 줄이 바뀌어도 화살표가 혼자 떨어지지 않고 구절이 통째로 내려간다
+  const step = (s, k) => k === steps.length - 1
+    ? `<b class="st">${esc(s)}</b>`
+    : `<span class="st">${esc(s)}<span class="arr">\u00a0→</span></span>`; // 끊지 않는 공백: 화살표가 앞 구절과 떨어지지 않고, 복사하면 띄어쓰기가 남는다
   document.getElementById('ety').innerHTML = `<div class="etybody">${e.parts && e.parts.length ? `<ul class="roles">${e.parts.map(role).join('')}</ul>` : ''}
-    <div class="etytxt"><p class="exp">${esc(e.exp)}</p><p class="chain">${steps.map((s, k) => k === steps.length - 1 ? `<b>${esc(s)}</b>` : esc(s)).join(' <span class="arr">→</span> ')}</p>
+    <div class="etytxt"><p class="exp">${esc(e.exp)}</p><p class="chain">${steps.map(step).join(' ')}</p>
     ${e.note ? `<p class="note">${esc(e.note)}</p>` : ''}</div></div>`;
 }
 
