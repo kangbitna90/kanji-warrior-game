@@ -8,7 +8,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 const escKo = s => esc(s).replace(/([가-힣])\(/g, '$1\u2060(').replace(/\)(?=[가-힣])/g, ')\u2060');
 const NS = 'http://www.w3.org/2000/svg';
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
-const ko = r => r[5].join('·') || '—';
+const ko = r => r[5].join('·') || '';
 // '→'로 나뉜 문장을 단계(.st) 덩어리로 묶는다. 화살표는 앞 구절에 끊지 않는 공백으로 붙여
 // 줄이 바뀌어도 화살표가 혼자 줄 끝·줄 앞에 떨어지지 않고 구절이 통째로 내려간다.
 // 흐름 화살표(앞뒤가 띄어쓴 ' → ')만 나누고, '개(犬→大)'처럼 괄호 안 부품 표기의 화살표는 그대로 둔다.
@@ -135,8 +135,8 @@ function kanji(ch) {
     <p class="story" id="story" hidden></p><p class="formula" id="formula"></p></section>
    <section class="card kinfo"><div class="ch2"><h2>기본 정보</h2></div><dl class="read">
     <dt>한국 한자음</dt><dd class="eum">${esc(ko(r))}</dd>
-    <dt>음독 <small lang="ja">(音読み)</small></dt><dd lang="ja">${jo(r, 3).map(x => `<span class="kana on">${esc(x)}</span>`).join('') || '—'}</dd>
-    <dt>훈독 <small lang="ja">(訓読み)</small></dt><dd lang="ja">${jo(r, 4).map(x => `<span class="kana kun">${esc(x)}</span>`).join('') || '—'}</dd>
+    <dt>음독 <small lang="ja">(音読み)</small></dt><dd lang="ja">${jo(r, 3).map(x => `<span class="kana on">${esc(x)}</span>`).join('') || ''}</dd>
+    <dt>훈독 <small lang="ja">(訓読み)</small></dt><dd lang="ja">${jo(r, 4).map(x => `<span class="kana kun">${esc(x)}</span>`).join('') || ''}</dd>
     ${gai(r, 3).length + gai(r, 4).length ? `<dt>표 외 읽기 <small>(상용한자표 밖)</small></dt><dd lang="ja">${gai(r, 3).map(x => `<span class="kana on gai">${esc(x)}</span>`).join('')}${gai(r, 4).map(x => `<span class="kana kun gai">${esc(x)}</span>`).join('')}</dd>` : ''}
     <dt>핵심 뜻</dt><dd id="mean">“${esc(r[6][0])}”${r[6].length > 1 ? ' · ' + esc(r[6].slice(1).join(', ')) : ''}</dd></dl></section>
    <section class="card kety"><div class="ch2"><h2>한자 모양 해설</h2><span class="type" id="tb2" hidden></span></div><div id="ety"><p class="note">해설을 준비하고 있습니다.</p></div></section></div>
